@@ -19,6 +19,7 @@ from openjarvis.server.digest_routes import create_digest_router
 from openjarvis.server.research_router import router as research_router
 from openjarvis.server.routes import router
 from openjarvis.server.upload_router import router as upload_router
+from openjarvis.server.voice_routes import voice_router
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +154,7 @@ def create_app(
     memory_backend=None,
     memory_service=None,
     speech_backend=None,
+    tts_backend=None,
     agent_manager=None,
     agent_scheduler=None,
     api_key: str = "",
@@ -224,6 +226,7 @@ def create_app(
     app.state.memory_backend = memory_backend
     app.state.memory_service = memory_service
     app.state.speech_backend = speech_backend
+    app.state.tts_backend = tts_backend
     app.state.agent_manager = agent_manager
     app.state.agent_scheduler = agent_scheduler
     app.state.session_start = time.time()
@@ -314,6 +317,7 @@ def create_app(
     app.include_router(upload_router)
     app.include_router(research_router)
     app.include_router(analytics_router)
+    app.include_router(voice_router)
     include_all_routes(app)
 
     # Restore SendBlue channel bindings from database on startup

@@ -946,6 +946,67 @@ async def speech_health(request: Request):
     }
 
 
+class SynthesizeRequest(BaseModel):
+    text: str
+    voice: str = ""
+    speed: float = 0.0  # 0 = backend/config default
+    format: str = "wav"
+
+
+@speech_router.post("/synthesize")
+async def synthesize_speech(body: SynthesizeRequest, request: Request):
+    """Synthesize text to audio using the configured TTS backend."""
+    backend = getattr(request.app.state, "tts_backend", None)
+    if backend is None:
+        raise HTTPException(status_code=501, detail="TTS backend not configured")
+    if not body.text.strip():
+        raise HTTPException(status_code=400, detail="Missing 'text'")
+
+    try:
+        result = await asyncio.to_thread(
+            backend.synthesize,
+            body.text,
+            voice_id=body.voice,
+            speed=body.speed or 1.0,
+            output_format=body.format,
+        )
+    except Exception as exc:
+        logger.exception("Speech synthesis failed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Speech synthesis failed: {exc}",
+        ) from exc
+
+    from fastapi import Response
+
+    return Response(
+        content=result.audio,
+        media_type=f"audio/{result.format}",
+        headers={"X-Voice-Id": result.voice_id},
+    )
+
+
+@speech_router.get("/tts_health")
+async def tts_health(request: Request):
+    """Check if a TTS backend is available."""
+    backend = getattr(request.app.state, "tts_backend", None)
+    if backend is None:
+        return {"available": False, "reason": "No TTS backend configured"}
+    try:
+        available = backend.health()
+        reason = None
+    except Exception as exc:
+        logger.exception("TTS health check failed")
+        available = False
+        reason = str(exc)
+
+    return {
+        "available": available,
+        "backend": backend.backend_id,
+        **({"reason": reason} if reason else {}),
+    }
+
+
 # ---- Feedback routes ----
 
 feedback_router = APIRouter(prefix="/v1/feedback", tags=["feedback"])

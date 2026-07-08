@@ -1123,3 +1123,82 @@ export async function setInferenceSource(
     throw new Error(e?.message ?? e ?? 'Failed to save inference source');
   }
 }
+
+// ---------------------------------------------------------------------------
+// Claude Code voice loop
+// ---------------------------------------------------------------------------
+
+export interface ClaudeTurnResult {
+  reply: string;
+  speech_text: string;
+  session_id: string;
+  num_turns: number | null;
+  duration_ms: number | null;
+  is_error: boolean;
+}
+
+export interface ClaudeSessionInfo {
+  session_id: string;
+  workspace: string;
+  busy: boolean;
+}
+
+async function jsonOrThrow(res: Response, fallback: string) {
+  if (!res.ok) {
+    let detail = fallback;
+    try {
+      const data = await res.json();
+      detail = data.detail || fallback;
+    } catch {}
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+export async function claudeTurn(
+  text: string,
+  opts: { workspace?: string; newSession?: boolean } = {},
+): Promise<ClaudeTurnResult> {
+  const res = await apiFetch('/v1/claude/turn', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text,
+      workspace: opts.workspace || null,
+      new_session: opts.newSession ?? false,
+    }),
+  });
+  return jsonOrThrow(res, 'Claude Code turn failed');
+}
+
+export async function fetchClaudeSession(): Promise<ClaudeSessionInfo> {
+  const res = await apiFetch('/v1/claude/session');
+  return jsonOrThrow(res, 'Failed to fetch session');
+}
+
+export async function resetClaudeSession(): Promise<void> {
+  const res = await apiFetch('/v1/claude/session/reset', { method: 'POST' });
+  await jsonOrThrow(res, 'Failed to reset session');
+}
+
+export async function synthesizeSpeech(text: string, voice = ''): Promise<Blob> {
+  const res = await apiFetch('/v1/speech/synthesize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, voice }),
+  });
+  if (!res.ok) {
+    let detail = 'Speech synthesis failed';
+    try {
+      const data = await res.json();
+      detail = data.detail || detail;
+    } catch {}
+    throw new Error(detail);
+  }
+  return res.blob();
+}
+
+export async function fetchTtsHealth(): Promise<{ available: boolean; backend?: string; reason?: string }> {
+  const res = await apiFetch('/v1/speech/tts_health');
+  return jsonOrThrow(res, 'Failed to fetch TTS health');
+}

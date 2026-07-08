@@ -1440,13 +1440,28 @@ class OperatorsConfig:
 
 @dataclass(slots=True)
 class SpeechConfig:
-    """Speech-to-text settings."""
+    """Speech-to-text and text-to-speech settings."""
 
     backend: str = "auto"  # "auto", "faster-whisper", "openai", "deepgram"
     model: str = "base"  # Whisper model size: tiny, base, small, medium, large-v3
     language: str = ""  # Empty = auto-detect
     device: str = "auto"  # "auto", "cpu", "cuda"
     compute_type: str = "float16"  # "float16", "int8", "float32"
+    tts_backend: str = "auto"  # "auto", "supertonic", "kokoro", "cartesia", "openai_tts"
+    tts_voice: str = ""  # Empty = backend default
+    tts_speed: float = 1.0
+    tts_url: str = ""  # Base URL of the supertonic daemon (empty = localhost:8765)
+
+
+@dataclass(slots=True)
+class ClaudeCodeConfig:
+    """Claude Code CLI bridge settings (voice loop)."""
+
+    workspace: str = ""  # Empty = server process cwd
+    permission_mode: str = "acceptEdits"
+    allowed_tools: str = ""  # Space-separated, passed to --allowedTools
+    timeout: int = 600
+    cli_path: str = "claude"
 
 
 @dataclass(slots=True)
@@ -1603,6 +1618,7 @@ class JarvisConfig:
     a2a: A2AConfig = field(default_factory=A2AConfig)
     operators: OperatorsConfig = field(default_factory=OperatorsConfig)
     speech: SpeechConfig = field(default_factory=SpeechConfig)
+    claude_code: ClaudeCodeConfig = field(default_factory=ClaudeCodeConfig)
     optimize: OptimizeConfig = field(default_factory=OptimizeConfig)
     agent_manager: AgentManagerConfig = field(default_factory=AgentManagerConfig)
     memory_files: MemoryFilesConfig = field(default_factory=MemoryFilesConfig)
@@ -1865,6 +1881,7 @@ def load_config(path: Optional[Path] = None) -> JarvisConfig:
             "a2a",
             "operators",
             "speech",
+            "claude_code",
             "optimize",
             "agent_manager",
             "digest",
